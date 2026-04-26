@@ -4,6 +4,8 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
+  Clipboard,
+  Download,
   FileCode2,
   FileText,
   Link2,
@@ -17,17 +19,32 @@ import type { WikiPage, WikiVersion } from "@/lib/api";
 type WikiPanelProps = {
   wiki: WikiVersion | null;
   catalog?: WikiCatalog | null;
+  repositoryUrl?: string;
+  defaultBranch?: string | null;
 };
 
-export function WikiPanel({ wiki, catalog }: WikiPanelProps) {
+export function WikiPanel({ wiki, catalog, repositoryUrl, defaultBranch }: WikiPanelProps) {
   const pages = useMemo(
     () => [...(wiki?.pages ?? [])].sort((left, right) => left.order_index - right.order_index),
     [wiki]
   );
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [actionStatus, setActionStatus] = useState("");
   const sections = useMemo(() => buildSections(catalog, pages), [catalog, pages]);
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!pages.length) {
+      return;
+    }
+    const hashSlug = hashToWikiSlug(window.location.hash);
+    if (hashSlug && pages.some((page) => page.slug === hashSlug)) {
+      setActiveSlug(hashSlug);
+      return;
+    }
+    setActiveSlug((current) => current ?? pages[0].slug);
+  }, [pages]);
 
   useEffect(() => {
     setExpandedSections(new Set(sections.map((section) => section.id)));
@@ -77,6 +94,42 @@ export function WikiPanel({ wiki, catalog }: WikiPanelProps) {
     });
   }
 
+  function selectPage(slug: string) {
+    setActiveSlug(slug);
+    updateWikiHash(slug);
+  }
+
+  function showActionStatus(value: string) {
+    setActionStatus(value);
+    window.setTimeout(() => setActionStatus(""), 2400);
+  }
+
+  function exportCurrentPage() {
+    downloadMarkdown(
+      `${sanitizeFileName(activePage.title || activePage.slug)}.md`,
+      buildPageMarkdown(activePage, activeSources)
+    );
+    showActionStatus("已导出当前页面");
+  }
+
+  function exportAllPages() {
+    const body = pages
+      .map((page) => buildPageMarkdown(page, getPageSources(page, catalog)))
+      .join("\n\n---\n\n");
+    downloadMarkdown(`${sanitizeFileName(wiki?.id || "project-wiki")}.md`, body);
+    showActionStatus("已导出完整 Wiki");
+  }
+
+  async function copyPageLink() {
+    const url = buildWikiPageUrl(activePage.slug);
+    try {
+      await navigator.clipboard.writeText(url);
+      showActionStatus("页面链接已复制");
+    } catch {
+      showActionStatus("复制失败，请手动复制地址栏链接");
+    }
+  }
+
   return (
     <section className="panel wiki-panel">
       <div className="panel-header">
@@ -84,7 +137,22 @@ export function WikiPanel({ wiki, catalog }: WikiPanelProps) {
           <BookOpen size={16} />
           <h2>项目 Wiki</h2>
         </div>
-        <span>{generatorLabel(wiki.generator)} · {wiki.page_count} 页</span>
+        <div className="wiki-actions">
+          {actionStatus ? <span className="wiki-action-status">{actionStatus}</span> : null}
+          <button className="ghost-button compact-button" onClick={copyPageLink} type="button">
+            <Clipboard size={14} />
+            <span>复制链接</span>
+          </button>
+          <button className="ghost-button compact-button" onClick={exportCurrentPage} type="button">
+            <Download size={14} />
+            <span>本页 Markdown</span>
+          </button>
+          <button className="ghost-button compact-button" onClick={exportAllPages} type="button">
+            <Download size={14} />
+            <span>全部 Wiki</span>
+          </button>
+          <span>{generatorLabel(wiki.generator)} · {wiki.page_count} 页</span>
+        </div>
       </div>
       <div className="wiki-layout">
         <nav className="wiki-nav" aria-label="项目 Wiki 页面">
@@ -105,7 +173,7 @@ export function WikiPanel({ wiki, catalog }: WikiPanelProps) {
                   active={page.slug === activePage.slug}
                   catalog={catalog}
                   key={page.slug}
-                  onClick={() => setActiveSlug(page.slug)}
+                  onClick={() => selectPage(page.slug)}
                   page={page}
                 />
               ))}
@@ -136,7 +204,7 @@ export function WikiPanel({ wiki, catalog }: WikiPanelProps) {
                             active={page.slug === activePage.slug}
                             catalog={catalog}
                             key={page.slug}
-                            onClick={() => setActiveSlug(page.slug)}
+                            onClick={() => selectPage(page.slug)}
                             page={page}
                           />
                         ))}
@@ -169,7 +237,12 @@ export function WikiPanel({ wiki, catalog }: WikiPanelProps) {
               </div>
               <div>
                 {activeSources.slice(0, 6).map((source) => (
-                  <code key={`${activePage.slug}-${source.path}`}>{source.path}</code>
+                  <SourceCodeLink
+                    branch={defaultBranch}
+                    key={`${activePage.slug}-${source.path}`}
+                    repositoryUrl={repositoryUrl}
+                    source={source}
+                  />
                 ))}
               </div>
             </div>
@@ -187,7 +260,7 @@ export function WikiPanel({ wiki, catalog }: WikiPanelProps) {
                     return null;
                   }
                   return (
-                    <button key={slug} onClick={() => setActiveSlug(slug)} type="button">
+                    <button key={slug} onClick={() => selectPage(slug)} type="button">
                       <Link2 size={13} />
                       {page.title}
                     </button>
@@ -212,7 +285,7 @@ export function WikiPanel({ wiki, catalog }: WikiPanelProps) {
             {activeSources.length ? (
               activeSources.slice(0, 8).map((source) => (
                 <div className="wiki-source-card" key={`${source.kind}-${source.path}`}>
-                  <code>{source.path}</code>
+                  <SourceCodeLink branch={defaultBranch} repositoryUrl={repositoryUrl} source={source} />
                   <p>{source.reason ?? source.kind ?? "源码证据"}</p>
                 </div>
               ))
@@ -237,6 +310,29 @@ export function WikiPanel({ wiki, catalog }: WikiPanelProps) {
         </aside>
       </div>
     </section>
+  );
+}
+
+function SourceCodeLink({
+  branch,
+  repositoryUrl,
+  source
+}: {
+  branch?: string | null;
+  repositoryUrl?: string;
+  source: SourceFile;
+}) {
+  if (!source.path) {
+    return <code>{source.kind ?? "source"}</code>;
+  }
+  const href = repositoryUrl ? sourceUrl(repositoryUrl, branch, source.path) : "";
+  if (!href) {
+    return <code>{source.path}</code>;
+  }
+  return (
+    <a className="source-code-link" href={href} rel="noreferrer" target="_blank">
+      <code>{source.path}</code>
+    </a>
   );
 }
 
@@ -396,6 +492,76 @@ function extractSourceFiles(page?: WikiPage): SourceFile[] {
     });
     return files;
   }, []);
+}
+
+function getPageSources(page: WikiPage, catalog?: WikiCatalog | null) {
+  return catalog?.page_index?.[page.slug]?.source_files?.length
+    ? catalog.page_index[page.slug].source_files ?? []
+    : extractSourceFiles(page);
+}
+
+function buildPageMarkdown(page: WikiPage, sources: SourceFile[]) {
+  const body = page.body.trim();
+  const lines = [
+    body.startsWith("# ") ? body : `# ${page.title}\n\n${page.summary ?? ""}\n\n${body}`.trim()
+  ];
+  const hasSourceBlock = body.includes("## Relevant source files") || body.includes("## 相关源码文件");
+  if (sources.length && !hasSourceBlock) {
+    lines.push(
+      [
+        "## 相关源码文件",
+        "",
+        ...sources
+          .filter((source) => source.path)
+          .map((source) => `- \`${source.path}\`${source.reason ? `：${source.reason}` : ""}`)
+      ].join("\n")
+    );
+  }
+  return lines.join("\n\n");
+}
+
+function downloadMarkdown(filename: string, content: string) {
+  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function sanitizeFileName(value: string) {
+  return value
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, "-")
+    .slice(0, 80) || "wiki-page";
+}
+
+function hashToWikiSlug(hash: string) {
+  const prefix = "#wiki-";
+  if (!hash.startsWith(prefix)) {
+    return "";
+  }
+  return decodeURIComponent(hash.slice(prefix.length));
+}
+
+function updateWikiHash(slug: string) {
+  const nextUrl = buildWikiPageUrl(slug);
+  window.history.replaceState(null, "", nextUrl);
+}
+
+function buildWikiPageUrl(slug: string) {
+  const { origin, pathname, search } = window.location;
+  return `${origin}${pathname}${search}#wiki-${encodeURIComponent(slug)}`;
+}
+
+function sourceUrl(repositoryUrl: string, branch: string | null | undefined, path: string) {
+  const normalizedBase = repositoryUrl.replace(/\/$/, "");
+  const normalizedPath = path.split("/").map(encodeURIComponent).join("/");
+  return `${normalizedBase}/blob/${encodeURIComponent(branch ?? "main")}/${normalizedPath}`;
 }
 
 function renderInline(value: string) {

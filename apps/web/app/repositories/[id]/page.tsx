@@ -228,7 +228,12 @@ export default function RepositoryPage() {
               ) : null}
 
               {activeView === "wiki" ? (
-                <WikiPanel catalog={understandingReport?.wiki_catalog} wiki={repository.wiki_version} />
+                <WikiPanel
+                  catalog={understandingReport?.wiki_catalog}
+                  defaultBranch={repository.default_branch}
+                  repositoryUrl={repository.url}
+                  wiki={repository.wiki_version}
+                />
               ) : null}
 
               {activeView === "architecture" ? (

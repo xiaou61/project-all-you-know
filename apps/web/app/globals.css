@@ -722,6 +722,25 @@ select {
   padding: 12px 14px;
 }
 
+.wiki-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+}
+
+.wiki-action-status {
+  border: 1px solid rgba(26, 127, 55, 0.28);
+  border-radius: 999px;
+  background: #dafbe1;
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 7px;
+}
+
 .wiki-layout {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr) 176px;
@@ -1026,6 +1045,18 @@ select {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.source-code-link {
+  display: inline-flex;
+  max-width: 100%;
+  text-decoration: none;
+}
+
+.source-code-link:hover code {
+  border-color: rgba(9, 105, 218, 0.38);
+  background: #ddf4ff;
+  color: var(--accent);
 }
 
 .markdown-lite {
