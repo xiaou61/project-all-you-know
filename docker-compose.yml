@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-codeintel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codeintel}
+      POSTGRES_DB: ${POSTGRES_DB:-codeintel}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./services/api/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-codeintel} -d ${POSTGRES_DB:-codeintel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./services/api
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://codeintel:codeintel@postgres:5432/codeintel}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REPOSITORY_WORKSPACE: ${REPOSITORY_WORKSPACE:-/workspace/repos}
+    ports:
+      - "8000:8000"
+    volumes:
+      - repo-workspace:/workspace/repos
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  worker:
+    build:
+      context: ./services/api
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://codeintel:codeintel@postgres:5432/codeintel}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REPOSITORY_WORKSPACE: ${REPOSITORY_WORKSPACE:-/workspace/repos}
+    volumes:
+      - repo-workspace:/workspace/repos
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: celery -A app.worker.celery_app worker --loglevel=info
+
+  web:
+    build:
+      context: ./apps/web
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    command: npm run dev
+
+volumes:
+  postgres-data:
+  repo-workspace:
+
