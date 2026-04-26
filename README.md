@@ -1,6 +1,19 @@
 # GitHub 代码智能平台
 
+[![CI](https://github.com/xiaou61/project-all-you-know/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaou61/project-all-you-know/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+AI-powered code intelligence for public GitHub repositories: generate DeepWiki-style docs, architecture maps, source evidence, and repository-aware chat.
+
 这是一个初版多人 Web 平台。用户输入公开 GitHub 仓库链接后，系统会创建后台分析任务，安全读取公开仓库代码并整理仓库证据，再通过 OpenAI 兼容接口生成两个成品：项目说明文档和版本化项目 Wiki，并在网页中提供基于 Wiki、分析产物和代码片段的 AI 对话能力。
+
+## 项目定位
+
+这个项目的目标不是简单生成一份 README 摘要，而是把一个陌生公开仓库转换成可浏览、可追问、可扩展治理的知识库：
+
+- 面向新人接手项目：快速理解项目目的、目录、入口、模块边界和运行方式。
+- 面向维护者做治理：沉淀质量、安全、依赖和架构信号，为后续扫描能力预留扩展点。
+- 面向 AI 辅助开发：让对话回答基于 Wiki、源码证据和分析产物，而不是孤立猜测。
 
 ## 架构
 
@@ -10,6 +23,8 @@
 - `redis`：后台队列和短期状态。
 
 ## 本地启动
+
+更完整的开发说明见 `docs/development.md`。
 
 1. 复制环境变量：
 
@@ -110,6 +125,15 @@ npm run build
 
 后续接入 Semgrep、Bandit、OSV、CodeQL、Ruff、ESLint 或自定义架构规则时，优先新增扫描器插件和 schema 注册项，再挂入 workflow manifest。
 
+## Roadmap
+
+- 更强的 AI Wiki 规划：按项目类型生成差异化页面结构、阅读路径和源码证据。
+- 安全扫描增强：接入 Semgrep、Bandit、OSV、CodeQL 结果导入和依赖漏洞聚合。
+- 代码质量治理：接入 Ruff、ESLint、复杂度、重复代码和测试覆盖信号。
+- 架构视图增强：展示模块依赖、请求链路、数据流和变更影响面。
+- 多仓库知识空间：支持同一组织下多个公开仓库的关联理解。
+- 协作能力：团队级配置、评论、收藏、导出和分享 Wiki 页面。
+
 ## 重要安全边界
 
 - 只支持公开 GitHub 仓库。
@@ -121,10 +145,14 @@ npm run build
 
 ## 文档
 
+- 开发指南：`docs/development.md`
+- 贡献指南：`CONTRIBUTING.md`
+- 安全策略：`SECURITY.md`
 - 设计文档：`docs/plans/2026-04-25-code-intelligence-platform-design.md`
 - 实现计划：`docs/plans/2026-04-25-code-intelligence-platform-implementation.md`
 - Repo Wiki 重构计划：`docs/plans/2026-04-25-repo-wiki-platform-implementation.md`
 - AI 配置与多维 Wiki 设计：`docs/plans/2026-04-26-ai-config-and-rich-wiki-design.md`
+- 开源工程化优化：`docs/plans/2026-04-26-open-source-quality-implementation.md`
 
 ## 开源协议
 

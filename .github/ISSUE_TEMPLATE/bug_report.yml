@@ -1,0 +1,53 @@
+name: Bug report
+description: Report a reproducible problem in Code Intelligence.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please avoid posting real API keys, private repository URLs, tokens, or credentials.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What went wrong?
+      placeholder: The repository analysis gets stuck after...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest set of steps that reproduces the issue.
+      placeholder: |
+        1. Start API with ...
+        2. Open ...
+        3. Add repository ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, Node.js version, browser, database mode.
+      placeholder: Windows 11, Python 3.11, Node.js 22, PostgreSQL local mode
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Paste only safe logs. Remove secrets before submitting.
+      render: shell
